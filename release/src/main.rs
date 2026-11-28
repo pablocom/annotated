@@ -6,8 +6,8 @@
 //! cargo run --package annotated-release -- 2026-11-13
 //! ```
 //!
-//! annotated's two crates share the version in the workspace manifest, and their releases are tagged `v1.2.3`. Every
-//! other crate in `crates/` has a version of its own in its manifest, and its releases are tagged with its name:
+//! annotated's two crates share the version in the workspace manifest. Every other crate in `crates/` has a version of
+//! its own in its manifest. A release is tagged with the name of its crate: `annotated-v1.2.3`,
 //! `annotated-utoipa-v1.2.3`. For each of them, the commits since its last release that change its code decide the
 //! next version, as Semantic Versioning asks.
 //!

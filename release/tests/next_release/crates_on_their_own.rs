@@ -24,7 +24,10 @@ fn a_commit_to_annotated_leaves_the_crates_released_on_their_own_alone() {
 
     let release = repository.write_next_release();
 
-    assert_eq!(release, Ok("v0.2.1 CHANGELOG.md annotated annotated-derive".to_owned()));
+    assert_eq!(
+        release,
+        Ok("annotated-v0.2.1 CHANGELOG.md annotated annotated-derive".to_owned())
+    );
 }
 
 #[test]
@@ -41,7 +44,7 @@ fn each_crate_with_commits_since_its_last_release_is_released() {
     assert_eq!(
         release,
         Ok("\
-v0.2.1 CHANGELOG.md annotated annotated-derive
+annotated-v0.2.1 CHANGELOG.md annotated annotated-derive
 annotated-axum-v0.4.3 crates/annotated-axum/CHANGELOG.md annotated-axum
 annotated-utoipa-v0.1.1 crates/annotated-utoipa/CHANGELOG.md annotated-utoipa"
             .to_owned())
@@ -67,7 +70,7 @@ fn a_breaking_release_of_annotated_is_a_breaking_release_of_every_crate_released
     assert_eq!(
         release,
         Ok("\
-v0.3.0 CHANGELOG.md annotated annotated-derive
+annotated-v0.3.0 CHANGELOG.md annotated annotated-derive
 annotated-utoipa-v0.2.0 crates/annotated-utoipa/CHANGELOG.md annotated-utoipa"
             .to_owned())
     );

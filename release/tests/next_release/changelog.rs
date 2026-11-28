@@ -29,9 +29,9 @@ fn the_unreleased_changes_become_the_section_of_the_released_version() {
 
 ## [0.2.0] - 2026-11-12
 
-[Unreleased]: https://github.com/pablocom/annotated/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/pablocom/annotated/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/pablocom/annotated/releases/tag/v0.2.0
+[Unreleased]: https://github.com/pablocom/annotated/compare/annotated-v0.2.1...HEAD
+[0.2.1]: https://github.com/pablocom/annotated/compare/annotated-v0.2.0...annotated-v0.2.1
+[0.2.0]: https://github.com/pablocom/annotated/releases/tag/annotated-v0.2.0
 "
     );
 }
@@ -61,9 +61,9 @@ No change that users can notice.
 
 ## [0.2.0] - 2026-11-12
 
-[Unreleased]: https://github.com/pablocom/annotated/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/pablocom/annotated/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/pablocom/annotated/releases/tag/v0.2.0
+[Unreleased]: https://github.com/pablocom/annotated/compare/annotated-v0.2.1...HEAD
+[0.2.1]: https://github.com/pablocom/annotated/compare/annotated-v0.2.0...annotated-v0.2.1
+[0.2.0]: https://github.com/pablocom/annotated/releases/tag/annotated-v0.2.0
 "
     );
 }
@@ -81,7 +81,8 @@ fn a_feature_with_nothing_under_unreleased_is_not_released() {
     assert_eq!(
         release,
         Err(
-            "error: CHANGELOG.md lists nothing under Unreleased, and users can notice a commit since v0.2.0".to_owned()
+            "error: CHANGELOG.md lists nothing under Unreleased, and users can notice a commit since annotated-v0.2.0"
+                .to_owned()
         )
     );
 }
@@ -99,7 +100,8 @@ fn a_fix_with_nothing_under_unreleased_is_not_released() {
     assert_eq!(
         release,
         Err(
-            "error: CHANGELOG.md lists nothing under Unreleased, and users can notice a commit since v0.2.0".to_owned()
+            "error: CHANGELOG.md lists nothing under Unreleased, and users can notice a commit since annotated-v0.2.0"
+                .to_owned()
         )
     );
 }
@@ -117,7 +119,8 @@ fn a_faster_path_with_nothing_under_unreleased_is_not_released() {
     assert_eq!(
         release,
         Err(
-            "error: CHANGELOG.md lists nothing under Unreleased, and users can notice a commit since v0.2.0".to_owned()
+            "error: CHANGELOG.md lists nothing under Unreleased, and users can notice a commit since annotated-v0.2.0"
+                .to_owned()
         )
     );
 }
@@ -135,7 +138,8 @@ fn a_breaking_change_with_nothing_under_unreleased_is_not_released() {
     assert_eq!(
         release,
         Err(
-            "error: CHANGELOG.md lists nothing under Unreleased, and users can notice a commit since v0.2.0".to_owned()
+            "error: CHANGELOG.md lists nothing under Unreleased, and users can notice a commit since annotated-v0.2.0"
+                .to_owned()
         )
     );
 }
@@ -169,7 +173,7 @@ fn a_changelog_whose_unreleased_link_compares_another_version_is_not_released() 
 
 ## [0.2.0] - 2026-11-12
 
-[Unreleased]: https://github.com/pablocom/annotated/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/pablocom/annotated/compare/annotated-v0.1.0...HEAD
 ",
     );
     repository.commit_changing(
@@ -181,7 +185,7 @@ fn a_changelog_whose_unreleased_link_compares_another_version_is_not_released() 
 
     assert_eq!(
         release,
-        Err("error: CHANGELOG.md: expected a link `[Unreleased]: …/compare/v0.2.0...HEAD`".to_owned())
+        Err("error: CHANGELOG.md: expected a link `[Unreleased]: …/compare/annotated-v0.2.0...HEAD`".to_owned())
     );
 }
 

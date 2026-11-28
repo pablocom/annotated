@@ -13,7 +13,10 @@ fn a_release_written_but_never_tagged_is_named_again() {
 
     let release = repository.write_next_release();
 
-    assert_eq!(release, Ok("v0.2.1 CHANGELOG.md annotated annotated-derive".to_owned()));
+    assert_eq!(
+        release,
+        Ok("annotated-v0.2.1 CHANGELOG.md annotated annotated-derive".to_owned())
+    );
 }
 
 #[test]
@@ -46,7 +49,7 @@ fn a_crate_released_on_its_own_is_released_while_annotated_waits_to_be_published
     assert_eq!(
         release,
         Ok("\
-v0.2.1 CHANGELOG.md annotated annotated-derive
+annotated-v0.2.1 CHANGELOG.md annotated annotated-derive
 annotated-utoipa-v0.1.1 crates/annotated-utoipa/CHANGELOG.md annotated-utoipa"
             .to_owned())
     );

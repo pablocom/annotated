@@ -36,7 +36,10 @@ fn a_commit_that_changes_the_workspace_manifest_is_released() {
 
     let release = repository.write_next_release();
 
-    assert_eq!(release, Ok("v0.2.1 CHANGELOG.md annotated annotated-derive".to_owned()));
+    assert_eq!(
+        release,
+        Ok("annotated-v0.2.1 CHANGELOG.md annotated annotated-derive".to_owned())
+    );
 }
 
 #[test]
@@ -53,5 +56,8 @@ fn documentation_is_released_with_the_next_change_to_the_code() {
 
     let release = repository.write_next_release();
 
-    assert_eq!(release, Ok("v0.2.1 CHANGELOG.md annotated annotated-derive".to_owned()));
+    assert_eq!(
+        release,
+        Ok("annotated-v0.2.1 CHANGELOG.md annotated annotated-derive".to_owned())
+    );
 }

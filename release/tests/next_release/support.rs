@@ -31,7 +31,7 @@ impl Repository {
         repository.write("serde-json-features/Cargo.lock", &lock_file(version));
         repository.write("CHANGELOG.md", &changelog(version));
         repository.commit(&format!("chore(repo): release {version}"));
-        repository.git(&["tag", &format!("v{version}")]);
+        repository.git(&["tag", &format!("annotated-v{version}")]);
         repository
     }
 
@@ -182,7 +182,7 @@ version = \"{version}\"
 }
 
 fn changelog(version: &str) -> String {
-    changelog_tagged(version, "v")
+    changelog_tagged(version, "annotated-v")
 }
 
 fn changelog_tagged(version: &str, tag_prefix: &str) -> String {

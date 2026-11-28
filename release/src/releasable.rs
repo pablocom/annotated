@@ -63,7 +63,7 @@ impl Releasable {
         ];
         Self {
             name: "annotated".to_owned(),
-            tag_prefix: "v".to_owned(),
+            tag_prefix: "annotated-v".to_owned(),
             manifest: "Cargo.toml".to_owned(),
             changelog: "CHANGELOG.md".to_owned(),
             crates: ANNOTATED_CRATES.map(str::to_owned).to_vec(),

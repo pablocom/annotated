@@ -204,9 +204,9 @@ jobs:
         if: env.RELEASES
         run: |
           while read -r tag _ <&3; do
-            # annotated's releases, tagged v1.2.3, are the repository's latest. A crate released on its own never is.
+            # annotated's releases are the repository's latest. A crate released on its own never is.
             is_annotated=false
-            if [[ "$tag" == v* ]]; then
+            if [[ "$tag" == annotated-v[0-9]* ]]; then
               is_annotated=true
             fi
             gh release create "$tag" --target "$(git rev-parse HEAD)" --title "$tag" --notes-file "$RUNNER_TEMP/$tag.md" --latest="$is_annotated"
