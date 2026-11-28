@@ -11,7 +11,7 @@ keywords = ["validation", "axum", "json", "problem-details", "annotated"]
 categories = ["web-programming::http-server", "encoding"]
 
 [dependencies]
-annotated = { path = "../annotated", features = ["json"] }
+annotated = { version = "0.5.1", path = "../annotated", features = ["json"] }
 axum = { version = "0.8.9", default-features = false, features = ["json"] }
 mime = "0.3.18"
 serde = { version = "1.0.229", features = ["derive"] }
