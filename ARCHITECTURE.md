@@ -55,6 +55,8 @@ A **`Issue`** has a `Path`, a `Problem` and an optional message override. `messa
 
 An app can build issues too, to join one it already has to a report: one found by another validation, or by a check of its own, like "this email is taken". `Issue::new(path, problem)` makes one, `with_message` gives it a message of its own, and `Report::push_issue` records it as it is, within the report's limit like any push. `Issues` is still made only by a report, so it stays never empty and says truly whether it is complete.
 
+An app can change the issues it was given, to say them its own way before it answers them: in other words, in another language, or at the path they have in a larger document. `Issues::map` returns them with each one as a function returns it. It keeps how many they are, their order and whether they are complete, so what the report said of them still holds.
+
 A built-in problem is made by its rule, through `Rule::problem`, so it holds what the rule's own issue would: `Rule::<str>::problem(&rules::length().max(50))`. There are no constructors for the data variants, since the rule already says what each holds. Every built-in rule answers its problem, but a `length` or a `range` without bounds. `InvalidType` and `UnknownVariant` are made only by collecting deserialization.
 
 **`Problem`** is `#[non_exhaustive]`, so adding a built-in problem is not a breaking change. The `Bounds` a length or a range problem holds are too, so neither is adding a kind of bounds.

@@ -4,6 +4,10 @@ This file lists every change that users of the crates can notice. The format fol
 
 ## [Unreleased]
 
+### Added
+
+- `Issues::map(change)` returns the issues with each one as `change` returns it: as many, in the same order, and as complete as they were. An app says them its own way before it answers them: in other words or in another language, with `Issue::with_message`, or at another path, with `Issue::new`. The issues a validation returned couldn't be changed before, since only a `Report` makes `Issues`.
+
 ## [0.5.1] - 2026-11-18
 
 ### Added
