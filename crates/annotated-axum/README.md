@@ -60,7 +60,7 @@ content-type: application/problem+json
 }
 ```
 
-That is the answer annotated-axum recommends: a standard format, with the codes and params for a client that translates them, and an English message for people. A rule's own `message` replaces the English one. A `pointer` is an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON Pointer in its string form, `/age`, not the fragment of a URI, `#/age`.
+That is the answer annotated-axum recommends: a standard format, with the codes and params for a client that translates them, and an English message for people. A rule's own `message` replaces the English one. A `pointer` is an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON Pointer in its string form, `/age`, not the fragment of a URI, `#/age`. An app whose clients read the fragment asks for it with [`with_pointers_as_uri_fragments`](#problem-details-of-your-own).
 
 annotated keeps at most 1,000 issues, so a body with more is answered with the first 1,000, and a top-level `detail` that says so: `there may be more issues than the 1000 listed`. `Issues::is_complete` says whether the issues are all of them, for an app that reads them from the rejection. An app can replace the `detail` with `with_detail`.
 
@@ -144,6 +144,14 @@ let out_of_credit = ProblemDetails::new(StatusCode::FORBIDDEN)
 ```
 
 Extension members follow the problem's own, in the order they were added. A name the problem details already have a member under, such as `detail` or `errors`, adds nothing.
+
+`with_pointers_as_uri_fragments` answers each issue's `pointer` as the fragment of a URI, `#/age`, as RFC 9457's example of validation errors writes it:
+
+```rust
+ProblemDetails::from(issues).with_pointers_as_uri_fragments()
+```
+
+It is the fragment [RFC 6901's section 6](https://www.rfc-editor.org/rfc/rfc6901#section-6) defines, so a character a fragment can't hold is percent-encoded as UTF-8: the pointer `/labels/in stock` is answered as `#/labels/in%20stock`. A client percent-decodes it before it reads it as a JSON Pointer.
 
 The rejection, `ValidJsonRejection`, converts into the `ProblemDetails` it is answered with. To set their type, or any other member, convert the rejection into a rejection of yours, and read the body through `ValidJson` with axum's `FromRequest` derive, from axum's `macros` feature:
 

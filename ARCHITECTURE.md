@@ -585,6 +585,7 @@ Its message is `must be {expected}, found {found}`.
 - Problem details are the answer the crate recommends: a standard format, with codes and params for code that reacts to them, and messages for people. An app that answers issues its own way converts the rejection into an error type of its own, through axum's own ways of replacing a rejection, such as `#[from_request(via(ValidJson), rejection(ApiError))]`. So the crate has no setting for it.
 - `ProblemDetails` converts from `Issues`, so a handler answers the issues `Validate::validate` finds with `?`.
 - `ProblemDetails` answers an app's other problems too, so its API has one shape of error. Beside the members RFC 9457 defines, a problem takes extension members of the app's own, as the RFC lets a type of problem have. They are kept in the order they were added, and never under a name the problem details already have a member under, so the JSON never has a name twice.
+- A `pointer` is in RFC 6901's string form, `/age`, which a client reads without decoding it. RFC 9457's example writes the fragment of a URI, `#/age`, so an app whose clients read that asks for it with `with_pointers_as_uri_fragments`. The fragment is percent-encoded as RFC 6901's section 6 says, since a map's key comes from the input and can hold what a fragment can't.
 
 ## Rules in a JSON Schema
 

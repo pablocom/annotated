@@ -346,6 +346,7 @@ impl IntoResponse for ValidJsonRejection {
 ///
 /// - `pointer`: where the issue is, as an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON Pointer in its
 ///   string form, `/age`, rather than as the fragment of a URI, `#/age`. The value itself is `""`.
+///   [`ProblemDetails::with_pointers_as_uri_fragments`] answers the fragments instead.
 /// - `code` and `params`: the problem, as data, for a client that translates it or reacts to it.
 /// - `detail`: the problem's English message, or the rule's own `message`.
 ///
@@ -421,10 +422,41 @@ impl Serialize for Extensions {
 
 #[derive(Debug, Serialize)]
 struct IssueDetails {
-    pointer: String,
+    pointer: Pointer,
     #[serde(flatten)]
     problem: Problem,
     detail: String,
+}
+
+/// Where an issue is, as an RFC 6901 JSON Pointer in one of the two forms the RFC gives it.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum Pointer {
+    JsonString(String),
+    UriFragment(String),
+}
+
+/// `pointer` as RFC 6901's section 6 writes it in the fragment of a URI: after a `#`, with each byte that
+/// [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.5) keeps out of a fragment percent-encoded.
+fn uri_fragment_of(pointer: &str) -> String {
+    const HEX_DIGITS: &[u8; 16] = b"0123456789ABCDEF";
+
+    let mut fragment = String::with_capacity(pointer.len() + 1);
+    fragment.push('#');
+    for byte in pointer.bytes() {
+        if may_be_in_a_uri_fragment(byte) {
+            fragment.push(char::from(byte));
+        } else {
+            fragment.push('%');
+            fragment.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
+            fragment.push(char::from(HEX_DIGITS[usize::from(byte & 0x0F)]));
+        }
+    }
+    fragment
+}
+
+fn may_be_in_a_uri_fragment(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte)
 }
 
 impl ProblemDetails {
@@ -519,6 +551,45 @@ impl ProblemDetails {
         self
     }
 
+    /// The same problem, with the `pointer` of each issue it lists as the fragment of a URI, `#/age`, rather than in
+    /// its string form, `/age`. RFC 9457's example of validation errors writes its pointers so, and so do the
+    /// clients written after it.
+    ///
+    /// The fragment is the one [RFC 6901's section 6](https://www.rfc-editor.org/rfc/rfc6901#section-6) defines: the
+    /// pointer after a `#`, with each character a fragment can't hold percent-encoded as UTF-8, so a space is `%20`
+    /// and a `%` is `%25`. A client percent-decodes it before it reads it as a JSON Pointer. The pointer of the
+    /// value itself is `#`.
+    ///
+    /// ```
+    /// use annotated::Validate;
+    /// use annotated_axum::ProblemDetails;
+    /// use serde_json::json;
+    ///
+    /// #[derive(Validate)]
+    /// struct NewMember {
+    ///     #[validate(range(min = 18))]
+    ///     age: u8,
+    /// }
+    ///
+    /// let issues = NewMember { age: 12 }.validate().unwrap_err();
+    ///
+    /// let problem = ProblemDetails::from(issues).with_pointers_as_uri_fragments();
+    ///
+    /// assert_eq!(
+    ///     serde_json::to_value(&problem).unwrap()["errors"],
+    ///     json!([{ "pointer": "#/age", "code": "range", "params": { "min": 18 }, "detail": "must be at least 18" }])
+    /// );
+    /// ```
+    #[must_use]
+    pub fn with_pointers_as_uri_fragments(mut self) -> Self {
+        for issue in &mut self.0.errors {
+            if let Pointer::JsonString(pointer) = &issue.pointer {
+                issue.pointer = Pointer::UriFragment(uri_fragment_of(pointer));
+            }
+        }
+        self
+    }
+
     /// The status the problem is answered with.
     #[must_use]
     pub fn status(&self) -> StatusCode {
@@ -560,7 +631,7 @@ impl From<ValidJsonRejection> for ProblemDetails {
 impl From<&Issue> for IssueDetails {
     fn from(issue: &Issue) -> Self {
         Self {
-            pointer: issue.path().json_pointer(),
+            pointer: Pointer::JsonString(issue.path().json_pointer()),
             problem: issue.problem().clone(),
             detail: issue.message(),
         }
