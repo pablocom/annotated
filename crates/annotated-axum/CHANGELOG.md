@@ -4,6 +4,10 @@ This file lists every change that users of annotated-axum can notice. The format
 
 ## [Unreleased]
 
+### Added
+
+- `ProblemDetails::with_extension(name, value)` adds an extension member, which RFC 9457's section 3.2 lets a type of problem have: a member of the app's own, such as a `balance` or a `code`, whose value is any JSON. Extension members follow the problem's own, in the order they were added, and one added again takes the new value in its place. A name the problem details already have a member under (`type`, `title`, `status`, `detail`, `instance` or `errors`) adds nothing.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added

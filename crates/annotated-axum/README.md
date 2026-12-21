@@ -119,6 +119,32 @@ async fn add_member() -> Result<StatusCode, ProblemDetails> {
 
 `with_title` and `with_instance` set the other two members RFC 9457 defines. The title is the status's reason phrase unless the app sets its own.
 
+`with_extension` adds a member of the app's own, which RFC 9457 calls an extension member, for a client that knows the type of problem. Its value is any JSON:
+
+```rust
+use annotated_axum::ProblemDetails;
+use axum::http::StatusCode;
+use serde_json::json;
+
+let out_of_credit = ProblemDetails::new(StatusCode::FORBIDDEN)
+    .with_type("https://example.com/probs/out-of-credit")
+    .with_title("You do not have enough credit.")
+    .with_extension("balance", 30)
+    .with_extension("accounts", json!(["/account/12345", "/account/67890"]));
+```
+
+```json
+{
+  "type": "https://example.com/probs/out-of-credit",
+  "title": "You do not have enough credit.",
+  "status": 403,
+  "balance": 30,
+  "accounts": ["/account/12345", "/account/67890"]
+}
+```
+
+Extension members follow the problem's own, in the order they were added. A name the problem details already have a member under, such as `detail` or `errors`, adds nothing.
+
 The rejection, `ValidJsonRejection`, converts into the `ProblemDetails` it is answered with. To set their type, or any other member, convert the rejection into a rejection of yours, and read the body through `ValidJson` with axum's `FromRequest` derive, from axum's `macros` feature:
 
 ```rust

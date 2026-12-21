@@ -8,7 +8,7 @@ use annotated_axum::ProblemDetails;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use serde_json::json;
-use support::{content_type_of, json_body_of};
+use support::{content_type_of, json_body_of, text_body_of};
 
 #[derive(Validate)]
 struct NewPassword {
@@ -88,6 +88,83 @@ async fn a_problem_answers_the_members_an_app_sets() {
             "detail": "alex@example.com belongs to another member",
             "instance": "/members/42"
         })
+    );
+}
+
+#[tokio::test]
+async fn a_problem_answers_the_extension_members_an_app_adds() {
+    let problem = ProblemDetails::new(StatusCode::FORBIDDEN)
+        .with_type("https://example.com/probs/out-of-credit")
+        .with_title("You do not have enough credit.")
+        .with_extension("balance", 30)
+        .with_extension("accounts", json!(["/account/12345", "/account/67890"]));
+
+    let response = problem.into_response();
+
+    assert_eq!(
+        json_body_of(response).await,
+        json!({
+            "type": "https://example.com/probs/out-of-credit",
+            "title": "You do not have enough credit.",
+            "status": 403,
+            "balance": 30,
+            "accounts": ["/account/12345", "/account/67890"]
+        })
+    );
+}
+
+#[tokio::test]
+async fn extension_members_follow_the_problem_s_own_in_the_order_they_were_added() {
+    let problem = ProblemDetails::from(issues_of_a_short_password())
+        .with_detail("choose a longer password")
+        .with_instance("/members/42")
+        .with_extension("zone", "eu")
+        .with_extension("attempt", 2);
+
+    let response = problem.into_response();
+
+    assert_eq!(
+        text_body_of(response).await,
+        concat!(
+            r#"{"type":"about:blank","title":"Unprocessable Content","status":422,"#,
+            r#""detail":"choose a longer password","instance":"/members/42","#,
+            r#""errors":[{"pointer":"/password","code":"length","params":{"min":8,"unit":"chars"},"#,
+            r#""detail":"must be at least 8 characters long"}],"#,
+            r#""zone":"eu","attempt":2}"#
+        )
+    );
+}
+
+#[tokio::test]
+async fn an_extension_member_added_again_takes_the_new_value_in_its_place() {
+    let problem = ProblemDetails::new(StatusCode::CONFLICT)
+        .with_extension("zone", "eu")
+        .with_extension("attempt", 2)
+        .with_extension("zone", "us");
+
+    let response = problem.into_response();
+
+    assert_eq!(
+        text_body_of(response).await,
+        r#"{"type":"about:blank","title":"Conflict","status":409,"zone":"us","attempt":2}"#
+    );
+}
+
+#[tokio::test]
+async fn an_extension_named_as_a_member_the_problem_details_have_is_left_out() {
+    let problem = ProblemDetails::new(StatusCode::CONFLICT)
+        .with_extension("type", "https://example.com/problems/another")
+        .with_extension("title", "Another title")
+        .with_extension("status", 500)
+        .with_extension("detail", "another detail")
+        .with_extension("instance", "/members/7")
+        .with_extension("errors", "none");
+
+    let response = problem.into_response();
+
+    assert_eq!(
+        text_body_of(response).await,
+        r#"{"type":"about:blank","title":"Conflict","status":409}"#
     );
 }
 

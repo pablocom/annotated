@@ -128,6 +128,7 @@ use axum::extract::{FromRequest, OptionalFromRequest, Request};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::{Serialize, Serializer};
+use serde_json::Value;
 use serde_json::error::Category;
 
 /// A JSON body that could be read as a `T` and breaks none of its rules, read with [`annotated::json::from_slice`].
@@ -335,6 +336,8 @@ impl IntoResponse for ValidJsonRejection {
 /// - `status`: the status it is answered with.
 /// - `detail`, which explains this occurrence of the problem, and `instance`, a URI that identifies it, when they are
 ///   set. They are left out otherwise.
+/// - Members of the app's own, which [`ProblemDetails::with_extension`] adds, as RFC 9457 lets a type of problem
+///   have. They follow the others, in the order they were added.
 ///
 /// The problem details of issues have the status 422, and an `errors` member that lists each issue, in the order
 /// found, as RFC 9457's own example of validation errors does. annotated keeps at most 1,000 issues, so when
@@ -389,6 +392,31 @@ struct Members {
     instance: Option<Cow<'static, str>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     errors: Vec<IssueDetails>,
+    #[serde(flatten)]
+    extensions: Extensions,
+}
+
+/// The names of the members problem details have themselves: those RFC 9457 defines, and `errors`, which lists the
+/// issues.
+const OWN_MEMBERS: [&str; 6] = ["type", "title", "status", "detail", "instance", "errors"];
+
+/// The members an app adds to its problem details, in the order it added them.
+#[derive(Debug, Default)]
+struct Extensions(Vec<(Cow<'static, str>, Value)>);
+
+impl Extensions {
+    fn set(&mut self, name: Cow<'static, str>, value: Value) {
+        match self.0.iter_mut().find(|(added, _)| *added == name) {
+            Some((_, current)) => *current = value,
+            None => self.0.push((name, value)),
+        }
+    }
+}
+
+impl Serialize for Extensions {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.iter().map(|(name, value)| (name, value)))
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -414,6 +442,7 @@ impl ProblemDetails {
             detail: None,
             instance: None,
             errors,
+            extensions: Extensions::default(),
         }))
     }
 
@@ -443,6 +472,50 @@ impl ProblemDetails {
     #[must_use]
     pub fn with_instance(mut self, uri: impl Into<Cow<'static, str>>) -> Self {
         self.0.instance = Some(uri.into());
+        self
+    }
+
+    /// The same problem, with the extension member `name`: a member of the app's own beside those RFC 9457 defines,
+    /// which its [section 3.2](https://www.rfc-editor.org/rfc/rfc9457#section-3.2) lets a type of problem have. A
+    /// client that doesn't know the member ignores it.
+    ///
+    /// `value` is any JSON: a number, text, a list, or what `serde_json::json!` or `serde_json::to_value` make. The
+    /// members an app adds follow the problem's own, in the order they were added, and one added again takes the
+    /// new value in its place.
+    ///
+    /// A name the problem details already have a member under (`type`, `title`, `status`, `detail`, `instance` or
+    /// `errors`) adds nothing, and the problem is returned unchanged: a JSON object with a name twice is read one way
+    /// by one client and another way by the next.
+    ///
+    /// ```
+    /// use annotated_axum::ProblemDetails;
+    /// use axum::http::StatusCode;
+    /// use serde_json::json;
+    ///
+    /// let out_of_credit = ProblemDetails::new(StatusCode::FORBIDDEN)
+    ///     .with_type("https://example.com/probs/out-of-credit")
+    ///     .with_title("You do not have enough credit.")
+    ///     .with_extension("balance", 30)
+    ///     .with_extension("accounts", json!(["/account/12345", "/account/67890"]));
+    ///
+    /// assert_eq!(
+    ///     serde_json::to_value(&out_of_credit).unwrap(),
+    ///     json!({
+    ///         "type": "https://example.com/probs/out-of-credit",
+    ///         "title": "You do not have enough credit.",
+    ///         "status": 403,
+    ///         "balance": 30,
+    ///         "accounts": ["/account/12345", "/account/67890"]
+    ///     })
+    /// );
+    /// ```
+    #[must_use]
+    pub fn with_extension(mut self, name: impl Into<Cow<'static, str>>, value: impl Into<Value>) -> Self {
+        let name = name.into();
+        if OWN_MEMBERS.contains(&name.as_ref()) {
+            return self;
+        }
+        self.0.extensions.set(name, value.into());
         self
     }
 
