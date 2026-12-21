@@ -235,6 +235,31 @@ async fn change_password(Json(new_password): Json<NewPassword>) -> Result<Status
 }
 ```
 
+It converts from one `annotated::Issue` too, which an app makes for a check of its own. The problem details list it alone, with 422:
+
+```rust
+use annotated::{Issue, Path, Problem};
+use annotated_axum::ProblemDetails;
+
+let email_taken = Issue::new(
+    Path::root().field("email"),
+    Problem::custom("email_taken", "belongs to another member"),
+);
+
+let problem = ProblemDetails::from(email_taken);
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unprocessable Content",
+  "status": 422,
+  "errors": [
+    { "pointer": "/email", "code": "email_taken", "params": {}, "detail": "belongs to another member" }
+  ]
+}
+```
+
 ## Versions
 
 annotated-axum works with axum 0.8. A new version of axum that breaks its API comes with a new version of annotated-axum, so upgrading axum means upgrading both.

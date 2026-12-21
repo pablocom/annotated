@@ -363,7 +363,8 @@ impl IntoResponse for ValidJsonRejection {
 ///
 /// It converts from a [`ValidJsonRejection`], into the problem details the rejection is answered with, and from
 /// [`Issues`], so a handler that returns `Result<_, ProblemDetails>` answers the issues `Validate::validate` finds
-/// with `?`. And it answers any other problem of the app's:
+/// with `?`. It converts from one [`Issue`] too, which an app makes for a check of its own, like an email that is
+/// taken: the problem details list it alone, under the status 422. And it answers any other problem of the app's:
 ///
 /// ```
 /// use annotated_axum::ProblemDetails;
@@ -616,6 +617,12 @@ impl From<Issues> for ProblemDetails {
             return problem;
         }
         problem.with_detail(format!("there may be more issues than the {issues_listed} listed"))
+    }
+}
+
+impl From<Issue> for ProblemDetails {
+    fn from(issue: Issue) -> Self {
+        Self::with_errors(StatusCode::UNPROCESSABLE_ENTITY, vec![IssueDetails::from(&issue)])
     }
 }
 

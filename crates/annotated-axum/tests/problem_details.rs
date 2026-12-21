@@ -3,7 +3,7 @@
 #[allow(dead_code, reason = "each test file uses some of the helpers")]
 mod support;
 
-use annotated::{Issues, Validate};
+use annotated::{Issue, Issues, Path, Problem, Validate};
 use annotated_axum::ProblemDetails;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
@@ -23,6 +23,13 @@ fn issues_of_a_short_password() -> Issues {
     new_password
         .validate()
         .expect_err("a password shorter than 8 characters")
+}
+
+fn an_email_taken() -> Issue {
+    Issue::new(
+        Path::root().field("email"),
+        Problem::custom("email_taken", "belongs to another member"),
+    )
 }
 
 fn issues_of_a_short_password_found_failing_fast() -> Issues {
@@ -248,6 +255,39 @@ async fn an_app_s_detail_replaces_the_one_saying_the_body_may_have_more_issues()
 #[test]
 fn the_problem_details_of_issues_have_the_status_422() {
     let problem = ProblemDetails::from(issues_of_a_short_password());
+
+    let status = problem.status();
+
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn the_problem_details_of_one_issue_of_an_app_s_own_list_it() {
+    let problem = ProblemDetails::from(an_email_taken());
+
+    let response = problem.into_response();
+
+    assert_eq!(
+        json_body_of(response).await,
+        json!({
+            "type": "about:blank",
+            "title": "Unprocessable Content",
+            "status": 422,
+            "errors": [
+                {
+                    "pointer": "/email",
+                    "code": "email_taken",
+                    "params": {},
+                    "detail": "belongs to another member"
+                }
+            ]
+        })
+    );
+}
+
+#[test]
+fn the_problem_details_of_one_issue_have_the_status_422() {
+    let problem = ProblemDetails::from(an_email_taken());
 
     let status = problem.status();
 
