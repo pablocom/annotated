@@ -60,7 +60,7 @@ content-type: application/problem+json
 }
 ```
 
-That is the answer annotated-axum recommends: a standard format, with the codes and params for a client that translates them, and an English message for people. A rule's own `message` replaces the English one. A `pointer` is an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON Pointer in its string form, `/age`, not the fragment of a URI, `#/age`.
+That is the answer annotated-axum recommends: a standard format, with the codes and params for a client that translates them, and an English message for people. A rule's own `message` replaces the English one. A `pointer` is an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON Pointer in its string form, `/age`, not the fragment of a URI, `#/age`. An app whose clients read the fragment asks for it with [`with_pointers_as_uri_fragments`](#problem-details-of-your-own).
 
 annotated keeps at most 1,000 issues, so a body with more is answered with the first 1,000, and a top-level `detail` that says so: `there may be more issues than the 1000 listed`. `Issues::is_complete` says whether the issues are all of them, for an app that reads them from the rejection. An app can replace the `detail` with `with_detail`.
 
@@ -119,6 +119,32 @@ async fn add_member() -> Result<StatusCode, ProblemDetails> {
 
 `with_title` and `with_instance` set the other two members RFC 9457 defines. The title is the status's reason phrase unless the app sets its own.
 
+`with_extension` adds a member of the app's own, which RFC 9457 calls an extension member, for a client that knows the type of problem. Its value is any JSON:
+
+```rust
+use annotated_axum::ProblemDetails;
+use axum::http::StatusCode;
+use serde_json::json;
+
+let out_of_credit = ProblemDetails::new(StatusCode::FORBIDDEN)
+    .with_type("https://example.com/probs/out-of-credit")
+    .with_title("You do not have enough credit.")
+    .with_extension("balance", 30)
+    .with_extension("accounts", json!(["/account/12345", "/account/67890"]));
+```
+
+```json
+{
+  "type": "https://example.com/probs/out-of-credit",
+  "title": "You do not have enough credit.",
+  "status": 403,
+  "balance": 30,
+  "accounts": ["/account/12345", "/account/67890"]
+}
+```
+
+Extension members follow the problem's own, in the order they were added. A name the problem details already have a member under, such as `detail` or `errors`, adds nothing.
+
 The rejection, `ValidJsonRejection`, converts into the `ProblemDetails` it is answered with. To set their type, or any other member, convert the rejection into a rejection of yours, and read the body through `ValidJson` with axum's `FromRequest` derive, from axum's `macros` feature:
 
 ```rust
@@ -146,6 +172,46 @@ impl IntoResponse for InvalidBody {
 ```
 
 Handlers then take `AppJson<T>`.
+
+To answer the issues in your app's own words, or in another language, change them before they become problem details. `Issues::map` returns them with each one as a function returns it, and `Issue::with_message` gives an issue a message of yours, whose `{param}` placeholders are filled from the problem's parameters:
+
+```rust
+use annotated::{Bounds, DeserializeError, Issue, Problem};
+
+impl From<ValidJsonRejection> for InvalidBody {
+    fn from(rejection: ValidJsonRejection) -> Self {
+        let problem = match rejection {
+            ValidJsonRejection::Deserialize(DeserializeError::Issues(issues)) => {
+                ProblemDetails::from(issues.map(in_our_words))
+            }
+            rejection => ProblemDetails::from(rejection),
+        };
+        Self(problem.with_type("https://example.com/problems/invalid-body"))
+    }
+}
+
+fn in_our_words(issue: Issue) -> Issue {
+    match issue.problem() {
+        Problem::Missing => issue.with_message("the field is missing"),
+        Problem::Length { bounds: Bounds::AtMost(_), .. } => issue.with_message("the field has at most {max} characters"),
+        _ => issue,
+    }
+}
+```
+
+Each issue keeps its `code` and `params`, for a client that translates them itself, and its `detail` is the app's:
+
+```json
+{ "pointer": "/fullName", "code": "length", "params": { "max": 50, "unit": "chars" }, "detail": "the field has at most 50 characters" }
+```
+
+For clients that read each issue's `pointer` as the fragment of a URI, `#/age`, as RFC 9457's example of validation errors writes it, ask the problem details for that form with `with_pointers_as_uri_fragments`:
+
+```rust
+ProblemDetails::from(issues).with_pointers_as_uri_fragments()
+```
+
+It is the fragment [RFC 6901's section 6](https://www.rfc-editor.org/rfc/rfc6901#section-6) defines, so a character a fragment can't hold is percent-encoded as UTF-8: the pointer `/labels/in stock` is answered as `#/labels/in%20stock`. A client percent-decodes it before it reads it as a JSON Pointer.
 
 ## A response of your own
 
@@ -198,6 +264,31 @@ A rejection the app doesn't answer itself is answered as `ValidJson` answers it.
 async fn change_password(Json(new_password): Json<NewPassword>) -> Result<StatusCode, ProblemDetails> {
     new_password.validate()?;
     Ok(StatusCode::NO_CONTENT)
+}
+```
+
+It converts from one `annotated::Issue` too, which an app makes for a check of its own. The problem details list it alone, with 422:
+
+```rust
+use annotated::{Issue, Path, Problem};
+use annotated_axum::ProblemDetails;
+
+let email_taken = Issue::new(
+    Path::root().field("email"),
+    Problem::custom("email_taken", "belongs to another member"),
+);
+
+let problem = ProblemDetails::from(email_taken);
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unprocessable Content",
+  "status": 422,
+  "errors": [
+    { "pointer": "/email", "code": "email_taken", "params": {}, "detail": "belongs to another member" }
+  ]
 }
 ```
 

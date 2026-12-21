@@ -55,6 +55,8 @@ A **`Issue`** has a `Path`, a `Problem` and an optional message override. `messa
 
 An app can build issues too, to join one it already has to a report: one found by another validation, or by a check of its own, like "this email is taken". `Issue::new(path, problem)` makes one, `with_message` gives it a message of its own, and `Report::push_issue` records it as it is, within the report's limit like any push. `Issues` is still made only by a report, so it stays never empty and says truly whether it is complete.
 
+An app can change the issues it was given, to say them its own way before it answers them: in other words, in another language, or at the path they have in a larger document. `Issues::map` returns them with each one as a function returns it. It keeps how many they are, their order and whether they are complete, so what the report said of them still holds.
+
 A built-in problem is made by its rule, through `Rule::problem`, so it holds what the rule's own issue would: `Rule::<str>::problem(&rules::length().max(50))`. There are no constructors for the data variants, since the rule already says what each holds. Every built-in rule answers its problem, but a `length` or a `range` without bounds. `InvalidType` and `UnknownVariant` are made only by collecting deserialization.
 
 **`Problem`** is `#[non_exhaustive]`, so adding a built-in problem is not a breaking change. The `Bounds` a length or a range problem holds are too, so neither is adding a kind of bounds.
@@ -581,7 +583,9 @@ Its message is `must be {expected}, found {found}`.
 - It reads the body with `annotated::json::from_slice`.
 - Its rejection, `ValidJsonRejection`, holds annotated's `DeserializeError` as it came, not a response. As a response, it is the issues as `ProblemDetails`: 422 and an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) `application/problem+json` body, whose `errors` member lists each issue's JSON Pointer, code, params and message. Anything else is problem details too, with the status axum's own `Json` answers it with (415, 413, 400 or 422), and a `detail` that says what is wrong and where, but never serde_json's message, which repeats the client's value.
 - Problem details are the answer the crate recommends: a standard format, with codes and params for code that reacts to them, and messages for people. An app that answers issues its own way converts the rejection into an error type of its own, through axum's own ways of replacing a rejection, such as `#[from_request(via(ValidJson), rejection(ApiError))]`. So the crate has no setting for it.
-- `ProblemDetails` converts from `Issues`, so a handler answers the issues `Validate::validate` finds with `?`.
+- `ProblemDetails` converts from `Issues`, so a handler answers the issues `Validate::validate` finds with `?`. It converts from one `Issue` too, so an app answers a check of its own, like an email that is taken, in the same shape and without a report to hold it.
+- `ProblemDetails` answers an app's other problems too, so its API has one shape of error. Beside the members RFC 9457 defines, a problem takes extension members of the app's own, as the RFC lets a type of problem have. They are kept in the order they were added, and never under a name the problem details already have a member under, so the JSON never has a name twice.
+- A `pointer` is in RFC 6901's string form, `/age`, which a client reads without decoding it. RFC 9457's example writes the fragment of a URI, `#/age`, so an app whose clients read that asks for it with `with_pointers_as_uri_fragments`. The fragment is percent-encoded as RFC 6901's section 6 says, since a map's key comes from the input and can hold what a fragment can't.
 
 ## Rules in a JSON Schema
 

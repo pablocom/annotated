@@ -71,6 +71,10 @@
 //! }
 //! ```
 //!
+//! To answer the issues in your app's own words, change them before they become problem details:
+//! `ProblemDetails::from(issues.map(in_our_words))`. [`Issues::map`] returns them with each one as a function returns
+//! it, and [`Issue::with_message`] gives an issue a message of yours.
+//!
 //! The rejection is an error too, so your rejection can log it: its `Display` says why the request was refused, and
 //! its `source()` is the error it came from.
 //!
@@ -128,6 +132,7 @@ use axum::extract::{FromRequest, OptionalFromRequest, Request};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::{Serialize, Serializer};
+use serde_json::Value;
 use serde_json::error::Category;
 
 /// A JSON body that could be read as a `T` and breaks none of its rules, read with [`annotated::json::from_slice`].
@@ -335,6 +340,8 @@ impl IntoResponse for ValidJsonRejection {
 /// - `status`: the status it is answered with.
 /// - `detail`, which explains this occurrence of the problem, and `instance`, a URI that identifies it, when they are
 ///   set. They are left out otherwise.
+/// - Members of the app's own, which [`ProblemDetails::with_extension`] adds, as RFC 9457 lets a type of problem
+///   have. They follow the others, in the order they were added.
 ///
 /// The problem details of issues have the status 422, and an `errors` member that lists each issue, in the order
 /// found, as RFC 9457's own example of validation errors does. annotated keeps at most 1,000 issues, so when
@@ -343,6 +350,7 @@ impl IntoResponse for ValidJsonRejection {
 ///
 /// - `pointer`: where the issue is, as an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON Pointer in its
 ///   string form, `/age`, rather than as the fragment of a URI, `#/age`. The value itself is `""`.
+///   [`ProblemDetails::with_pointers_as_uri_fragments`] answers the fragments instead.
 /// - `code` and `params`: the problem, as data, for a client that translates it or reacts to it.
 /// - `detail`: the problem's English message, or the rule's own `message`.
 ///
@@ -359,7 +367,8 @@ impl IntoResponse for ValidJsonRejection {
 ///
 /// It converts from a [`ValidJsonRejection`], into the problem details the rejection is answered with, and from
 /// [`Issues`], so a handler that returns `Result<_, ProblemDetails>` answers the issues `Validate::validate` finds
-/// with `?`. And it answers any other problem of the app's:
+/// with `?`. It converts from one [`Issue`] too, which an app makes for a check of its own, like an email that is
+/// taken: the problem details list it alone, under the status 422. And it answers any other problem of the app's:
 ///
 /// ```
 /// use annotated_axum::ProblemDetails;
@@ -389,14 +398,70 @@ struct Members {
     instance: Option<Cow<'static, str>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     errors: Vec<IssueDetails>,
+    #[serde(flatten)]
+    extensions: Extensions,
+}
+
+/// The names of the members problem details have themselves: those RFC 9457 defines, and `errors`, which lists the
+/// issues.
+const OWN_MEMBERS: [&str; 6] = ["type", "title", "status", "detail", "instance", "errors"];
+
+/// The members an app adds to its problem details, in the order it added them.
+#[derive(Debug, Default)]
+struct Extensions(Vec<(Cow<'static, str>, Value)>);
+
+impl Extensions {
+    fn set(&mut self, name: Cow<'static, str>, value: Value) {
+        match self.0.iter_mut().find(|(added, _)| *added == name) {
+            Some((_, current)) => *current = value,
+            None => self.0.push((name, value)),
+        }
+    }
+}
+
+impl Serialize for Extensions {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.iter().map(|(name, value)| (name, value)))
+    }
 }
 
 #[derive(Debug, Serialize)]
 struct IssueDetails {
-    pointer: String,
+    pointer: Pointer,
     #[serde(flatten)]
     problem: Problem,
     detail: String,
+}
+
+/// Where an issue is, as an RFC 6901 JSON Pointer in one of the two forms the RFC gives it.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum Pointer {
+    JsonString(String),
+    UriFragment(String),
+}
+
+/// `pointer` as RFC 6901's section 6 writes it in the fragment of a URI: after a `#`, with each byte that
+/// [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.5) keeps out of a fragment percent-encoded.
+fn uri_fragment_of(pointer: &str) -> String {
+    const HEX_DIGITS: &[u8; 16] = b"0123456789ABCDEF";
+
+    let mut fragment = String::with_capacity(pointer.len() + 1);
+    fragment.push('#');
+    for byte in pointer.bytes() {
+        if may_be_in_a_uri_fragment(byte) {
+            fragment.push(char::from(byte));
+        } else {
+            fragment.push('%');
+            fragment.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
+            fragment.push(char::from(HEX_DIGITS[usize::from(byte & 0x0F)]));
+        }
+    }
+    fragment
+}
+
+fn may_be_in_a_uri_fragment(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte)
 }
 
 impl ProblemDetails {
@@ -414,6 +479,7 @@ impl ProblemDetails {
             detail: None,
             instance: None,
             errors,
+            extensions: Extensions::default(),
         }))
     }
 
@@ -446,6 +512,89 @@ impl ProblemDetails {
         self
     }
 
+    /// The same problem, with the extension member `name`: a member of the app's own beside those RFC 9457 defines,
+    /// which its [section 3.2](https://www.rfc-editor.org/rfc/rfc9457#section-3.2) lets a type of problem have. A
+    /// client that doesn't know the member ignores it.
+    ///
+    /// `value` is any JSON: a number, text, a list, or what `serde_json::json!` or `serde_json::to_value` make. The
+    /// members an app adds follow the problem's own, in the order they were added, and one added again takes the
+    /// new value in its place.
+    ///
+    /// A name the problem details already have a member under (`type`, `title`, `status`, `detail`, `instance` or
+    /// `errors`) adds nothing, and the problem is returned unchanged: a JSON object with a name twice is read one way
+    /// by one client and another way by the next.
+    ///
+    /// ```
+    /// use annotated_axum::ProblemDetails;
+    /// use axum::http::StatusCode;
+    /// use serde_json::json;
+    ///
+    /// let out_of_credit = ProblemDetails::new(StatusCode::FORBIDDEN)
+    ///     .with_type("https://example.com/probs/out-of-credit")
+    ///     .with_title("You do not have enough credit.")
+    ///     .with_extension("balance", 30)
+    ///     .with_extension("accounts", json!(["/account/12345", "/account/67890"]));
+    ///
+    /// assert_eq!(
+    ///     serde_json::to_value(&out_of_credit).unwrap(),
+    ///     json!({
+    ///         "type": "https://example.com/probs/out-of-credit",
+    ///         "title": "You do not have enough credit.",
+    ///         "status": 403,
+    ///         "balance": 30,
+    ///         "accounts": ["/account/12345", "/account/67890"]
+    ///     })
+    /// );
+    /// ```
+    #[must_use]
+    pub fn with_extension(mut self, name: impl Into<Cow<'static, str>>, value: impl Into<Value>) -> Self {
+        let name = name.into();
+        if OWN_MEMBERS.contains(&name.as_ref()) {
+            return self;
+        }
+        self.0.extensions.set(name, value.into());
+        self
+    }
+
+    /// The same problem, with the `pointer` of each issue it lists as the fragment of a URI, `#/age`, rather than in
+    /// its string form, `/age`. RFC 9457's example of validation errors writes its pointers so, and so do the
+    /// clients written after it.
+    ///
+    /// The fragment is the one [RFC 6901's section 6](https://www.rfc-editor.org/rfc/rfc6901#section-6) defines: the
+    /// pointer after a `#`, with each character a fragment can't hold percent-encoded as UTF-8, so a space is `%20`
+    /// and a `%` is `%25`. A client percent-decodes it before it reads it as a JSON Pointer. The pointer of the
+    /// value itself is `#`.
+    ///
+    /// ```
+    /// use annotated::Validate;
+    /// use annotated_axum::ProblemDetails;
+    /// use serde_json::json;
+    ///
+    /// #[derive(Validate)]
+    /// struct NewMember {
+    ///     #[validate(range(min = 18))]
+    ///     age: u8,
+    /// }
+    ///
+    /// let issues = NewMember { age: 12 }.validate().unwrap_err();
+    ///
+    /// let problem = ProblemDetails::from(issues).with_pointers_as_uri_fragments();
+    ///
+    /// assert_eq!(
+    ///     serde_json::to_value(&problem).unwrap()["errors"],
+    ///     json!([{ "pointer": "#/age", "code": "range", "params": { "min": 18 }, "detail": "must be at least 18" }])
+    /// );
+    /// ```
+    #[must_use]
+    pub fn with_pointers_as_uri_fragments(mut self) -> Self {
+        for issue in &mut self.0.errors {
+            if let Pointer::JsonString(pointer) = &issue.pointer {
+                issue.pointer = Pointer::UriFragment(uri_fragment_of(pointer));
+            }
+        }
+        self
+    }
+
     /// The status the problem is answered with.
     #[must_use]
     pub fn status(&self) -> StatusCode {
@@ -475,6 +624,12 @@ impl From<Issues> for ProblemDetails {
     }
 }
 
+impl From<Issue> for ProblemDetails {
+    fn from(issue: Issue) -> Self {
+        Self::with_errors(StatusCode::UNPROCESSABLE_ENTITY, vec![IssueDetails::from(&issue)])
+    }
+}
+
 impl From<ValidJsonRejection> for ProblemDetails {
     fn from(rejection: ValidJsonRejection) -> Self {
         match rejection {
@@ -487,7 +642,7 @@ impl From<ValidJsonRejection> for ProblemDetails {
 impl From<&Issue> for IssueDetails {
     fn from(issue: &Issue) -> Self {
         Self {
-            pointer: issue.path().json_pointer(),
+            pointer: Pointer::JsonString(issue.path().json_pointer()),
             problem: issue.problem().clone(),
             detail: issue.message(),
         }

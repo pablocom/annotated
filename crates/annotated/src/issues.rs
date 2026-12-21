@@ -8,7 +8,8 @@ use crate::Issue;
 /// is the error type, and it is never empty.
 ///
 /// Iterating over it yields the issues in the order they were found, and its [`Display`] prints one issue per
-/// line. [`Issues::is_complete`] says whether the value may have more.
+/// line. [`Issues::is_complete`] says whether the value may have more. [`Issues::map`] returns them with each one
+/// changed, for an app that says them its own way.
 ///
 /// With the `serde` feature, on by default, it serializes as the sequence of its issues, each as
 /// [`Issue`] serializes it. Whether they are complete isn't serialized: send it apart when the client needs it.
@@ -72,6 +73,42 @@ impl Issues {
     #[must_use]
     pub fn as_slice(&self) -> &[Issue] {
         &self.issues
+    }
+
+    /// These issues, each as `change` returns it: as many, in the same order, and as complete as they were.
+    ///
+    /// It is how an app says the issues its own way before it answers them, in other words or in another language.
+    /// [`Issue::with_message`] gives an issue a message of the app's own, whose `{param}` placeholders are filled
+    /// from the problem's parameters, and [`Issue::new`] makes one at another path.
+    ///
+    /// ```
+    /// use annotated::{Problem, Validate};
+    ///
+    /// #[derive(Validate)]
+    /// struct NewMember {
+    ///     #[validate(required)]
+    ///     name: String,
+    ///     #[validate(length(max = 20))]
+    ///     bio: String,
+    /// }
+    ///
+    /// let member = NewMember { name: String::new(), bio: "Climbs, bakes and plays the cello.".to_owned() };
+    /// let issues = member.validate().unwrap_err();
+    ///
+    /// let reworded = issues.map(|issue| match issue.problem() {
+    ///     Problem::Required => issue.with_message("can't be blank"),
+    ///     Problem::Length { .. } => issue.with_message("use {max} characters or fewer"),
+    ///     _ => issue,
+    /// });
+    ///
+    /// assert_eq!(reworded.to_string(), "name: can't be blank\nbio: use 20 characters or fewer");
+    /// ```
+    #[must_use]
+    pub fn map(self, change: impl FnMut(Issue) -> Issue) -> Self {
+        Self {
+            issues: self.issues.into_iter().map(change).collect(),
+            is_complete: self.is_complete,
+        }
     }
 }
 

@@ -110,6 +110,8 @@ The error holds its issues in the order of the struct's fields, followed by thos
 
 In a path, a map's key longer than 256 characters is cut to its first 256 followed by `…`, so an issue holds a bounded copy of the key however long it is in the input.
 
+To say the issues your own way, in other words or in another language, `Issues::map` returns them with each one changed: `issues.map(|issue| issue.with_message("use {max} characters or fewer"))`. The `{param}` placeholders of a message are filled from the problem's parameters.
+
 Printed, the error is one issue per line: `age: must be between 18 and 120`. A map's key is printed with a newline, and any other char that could break a line or hide text, escaped: `labels[a\nb]`.
 
 `Issues`, `Issue`, `Path`, `Problem` and `ParamValue` implement serde's `Serialize`, so an app can send the issues as they are. In JSON, the issues are a list, and each issue is its path as a list of segments, a field or a key as a string and an index as a number, its code, its params as an object in their order, and its message:
@@ -164,7 +166,7 @@ To collect them only while developing, write `#[cfg_attr(debug_assertions, annot
 
 ## Web frameworks
 
-[annotated-axum](crates/annotated-axum) is an axum extractor, `ValidJson<T>`. It answers the issues in a body, up to 1,000, with 422 and RFC 9457 problem details, which list each issue's JSON Pointer, code, params and message. Its rejection holds the issues as data, for an app that answers them with a response of its own.
+[annotated-axum](crates/annotated-axum) is an axum extractor, `ValidJson<T>`. It answers the issues in a body, up to 1,000, with 422 and RFC 9457 problem details, which list each issue's JSON Pointer, code, params and message. Its rejection holds the issues as data, for an app that answers them with a response of its own. An app answers its other problems as problem details too, with members of its own beside those the RFC defines.
 
 ## OpenAPI and JSON Schema
 

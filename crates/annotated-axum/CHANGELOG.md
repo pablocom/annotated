@@ -4,6 +4,12 @@ This file lists every change that users of annotated-axum can notice. The format
 
 ## [Unreleased]
 
+### Added
+
+- `ProblemDetails::with_extension(name, value)` adds an extension member, which RFC 9457's section 3.2 lets a type of problem have: a member of the app's own, such as a `balance` or a `code`, whose value is any JSON. Extension members follow the problem's own, in the order they were added, and one added again takes the new value in its place. A name the problem details already have a member under (`type`, `title`, `status`, `detail`, `instance` or `errors`) adds nothing.
+- `ProblemDetails::with_pointers_as_uri_fragments()` answers the `pointer` of each issue as the fragment of a URI, `#/age`, as RFC 9457's example of validation errors writes it, for an app whose clients read that form. It is the fragment RFC 6901's section 6 defines, so a character a fragment can't hold is percent-encoded as UTF-8: a space as `%20` and a `%` as `%25`. The string form, `/age`, is still the default.
+- `ProblemDetails` converts from one `annotated::Issue`, which an app makes for a check of its own, like an email that is taken: 422, with `errors` listing that issue alone. Before, the app had to push the issue into a `Report` to answer it.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
