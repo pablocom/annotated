@@ -1,13 +1,13 @@
-//! A rejection of `ValidJson` holds the issues as data, so an app can answer them with a response of its own, and
-//! converts into the problem details it is answered with, so an app can set their type. And `ProblemDetails`
-//! answers the issues `Validate::validate` finds.
+//! A rejection of `ValidJson` holds the issues as data, so an app can answer them with a response of its own, or in
+//! its own words, and converts into the problem details it is answered with, so an app can set their type. And
+//! `ProblemDetails` answers the issues `Validate::validate` finds.
 
 // The fields here are read from requests, and never used.
 #![allow(dead_code)]
 
 mod support;
 
-use annotated::{DeserializeError, Issues, Validate};
+use annotated::{Bounds, DeserializeError, Issue, Issues, Problem, Validate};
 use annotated_axum::{ProblemDetails, ValidJson, ValidJsonRejection};
 use axum::extract::FromRequest;
 use axum::http::StatusCode;
@@ -82,6 +82,48 @@ impl IntoResponse for InvalidBody {
 }
 
 async fn add_checked_member(CheckedJson(_new_member): CheckedJson<NewMember>) -> StatusCode {
+    StatusCode::CREATED
+}
+
+/// A JSON body read by `ValidJson`, whose issues are answered in the app's own words.
+#[derive(FromRequest)]
+#[from_request(via(ValidJson), rejection(BodyRefusedInOurWords))]
+struct JsonRefusedInOurWords<T>(T);
+
+struct BodyRefusedInOurWords(ProblemDetails);
+
+impl From<ValidJsonRejection> for BodyRefusedInOurWords {
+    fn from(rejection: ValidJsonRejection) -> Self {
+        let problem = match rejection {
+            ValidJsonRejection::Deserialize(DeserializeError::Issues(issues)) => {
+                ProblemDetails::from(issues.map(in_our_words))
+            }
+            rejection => ProblemDetails::from(rejection),
+        };
+        Self(problem.with_type("https://example.com/problems/invalid-body"))
+    }
+}
+
+fn in_our_words(issue: Issue) -> Issue {
+    match issue.problem() {
+        Problem::Missing => issue.with_message("the field is missing"),
+        Problem::Length {
+            bounds: Bounds::AtMost(_),
+            ..
+        } => issue.with_message("the field has at most {max} characters"),
+        _ => issue,
+    }
+}
+
+impl IntoResponse for BodyRefusedInOurWords {
+    fn into_response(self) -> Response {
+        self.0.into_response()
+    }
+}
+
+async fn add_member_refused_in_our_words(
+    JsonRefusedInOurWords(_new_member): JsonRefusedInOurWords<NewMember>,
+) -> StatusCode {
     StatusCode::CREATED
 }
 
@@ -175,6 +217,37 @@ async fn a_refusal_can_be_answered_as_problem_details_of_a_type_of_your_own() {
                     "code": "range",
                     "params": { "min": 18, "max": 120 },
                     "detail": "must be between 18 and 120"
+                }
+            ]
+        })
+    );
+}
+
+#[tokio::test]
+async fn issues_can_be_answered_in_words_of_your_own() {
+    let app = Router::new().route("/", post(add_member_refused_in_our_words));
+    let a_name_of_51_characters = r#"{ "fullName": "Maximiliana Alexandrina Wilhelmina von Hohenzollern" }"#;
+
+    let response = support::post(app, "application/json", a_name_of_51_characters).await;
+
+    assert_eq!(
+        json_body_of(response).await,
+        json!({
+            "type": "https://example.com/problems/invalid-body",
+            "title": "Unprocessable Content",
+            "status": 422,
+            "errors": [
+                {
+                    "pointer": "/fullName",
+                    "code": "length",
+                    "params": { "max": 50, "unit": "chars" },
+                    "detail": "the field has at most 50 characters"
+                },
+                {
+                    "pointer": "/age",
+                    "code": "missing",
+                    "params": {},
+                    "detail": "the field is missing"
                 }
             ]
         })

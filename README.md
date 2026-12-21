@@ -166,7 +166,7 @@ To collect them only while developing, write `#[cfg_attr(debug_assertions, annot
 
 ## Web frameworks
 
-[annotated-axum](crates/annotated-axum) is an axum extractor, `ValidJson<T>`. It answers the issues in a body, up to 1,000, with 422 and RFC 9457 problem details, which list each issue's JSON Pointer, code, params and message. Its rejection holds the issues as data, for an app that answers them with a response of its own.
+[annotated-axum](crates/annotated-axum) is an axum extractor, `ValidJson<T>`. It answers the issues in a body, up to 1,000, with 422 and RFC 9457 problem details, which list each issue's JSON Pointer, code, params and message. Its rejection holds the issues as data, for an app that answers them with a response of its own. An app answers its other problems as problem details too, with members of its own beside those the RFC defines.
 
 ## OpenAPI and JSON Schema
 

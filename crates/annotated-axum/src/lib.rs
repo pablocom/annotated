@@ -71,6 +71,10 @@
 //! }
 //! ```
 //!
+//! To answer the issues in your app's own words, change them before they become problem details:
+//! `ProblemDetails::from(issues.map(in_our_words))`. [`Issues::map`] returns them with each one as a function returns
+//! it, and [`Issue::with_message`] gives an issue a message of yours.
+//!
 //! The rejection is an error too, so your rejection can log it: its `Display` says why the request was refused, and
 //! its `source()` is the error it came from.
 //!
