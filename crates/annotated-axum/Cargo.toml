@@ -1,6 +1,6 @@
 [package]
 name = "annotated-axum"
-version = "0.1.0"
+version = "0.1.1"
 description = "An axum extractor that reads a JSON body with annotated, and answers its issues at once, up to 1,000, as RFC 9457 problem details"
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ keywords = ["validation", "axum", "json", "problem-details", "annotated"]
 categories = ["web-programming::http-server", "encoding"]
 
 [dependencies]
-annotated = { version = "0.5.1", path = "../annotated", features = ["json"] }
+annotated = { version = "0.5.2", path = "../annotated", features = ["json"] }
 axum = { version = "0.8.9", default-features = false, features = ["json"] }
 mime = "0.3.18"
 serde = { version = "1.0.229", features = ["derive"] }

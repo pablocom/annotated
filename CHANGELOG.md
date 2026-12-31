@@ -4,6 +4,8 @@ This file lists every change that users of the crates can notice. The format fol
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-31
+
 ### Added
 
 - `Issues::map(change)` returns the issues with each one as `change` returns it: as many, in the same order, and as complete as they were. An app says them its own way before it answers them: in other words or in another language, with `Issue::with_message`, or at another path, with `Issue::new`. The issues a validation returned couldn't be changed before, since only a `Report` makes `Issues`.
@@ -280,7 +282,8 @@ No change that users can notice.
 - The `json` feature, which adds `serde_json` and turns on `serde`. `annotated::json::from_str` and `from_slice` read a JSON document and collect every issue in it. Like `serde_json`, they reject characters after the value, and that error comes before any issue. `from_str_fail_fast` and `from_slice_fail_fast` return only the first issue.
 - `examples/axum`, an axum extractor to copy into your app. It reads a JSON body with `annotated::json::from_slice`, and rejects a request it can't read the way axum's `Json` does. It responds to issues with 422 and RFC 9457 problem details, which list each issue's JSON Pointer, code, params and message.
 
-[Unreleased]: https://github.com/pablocom/annotated/compare/annotated-v0.5.1...HEAD
+[Unreleased]: https://github.com/pablocom/annotated/compare/annotated-v0.5.2...HEAD
+[0.5.2]: https://github.com/pablocom/annotated/compare/annotated-v0.5.1...annotated-v0.5.2
 [0.5.1]: https://github.com/pablocom/annotated/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/pablocom/annotated/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pablocom/annotated/compare/v0.3.1...v0.4.0

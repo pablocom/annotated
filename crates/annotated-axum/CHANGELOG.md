@@ -4,6 +4,8 @@ This file lists every change that users of annotated-axum can notice. The format
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
 ### Added
 
 - `ProblemDetails::with_extension(name, value)` adds an extension member, which RFC 9457's section 3.2 lets a type of problem have: a member of the app's own, such as a `balance` or a `code`, whose value is any JSON. Extension members follow the problem's own, in the order they were added, and one added again takes the new value in its place. A name the problem details already have a member under (`type`, `title`, `status`, `detail`, `instance` or `errors`) adds nothing.
@@ -18,5 +20,6 @@ This file lists every change that users of annotated-axum can notice. The format
 - `ValidJsonRejection`, which holds the issues as data, so an app can answer them with a response of its own. It is an error, as axum's rejections are: `Display` says why the request was refused, and how many issues the body has, `source()` is the error it came from, and `status()` and `body_text()` say how it is answered. It converts into the `ProblemDetails` it is answered with, for an app to set their type.
 - `ProblemDetails`, RFC 9457 problem details as a response. It converts from `annotated::Issues`, whose `errors` member lists each issue's `pointer`, `code`, `params` and `detail`, as RFC 9457's example of validation errors does. `ProblemDetails::new(status)` answers any other problem, and `with_type`, `with_title`, `with_detail` and `with_instance` set its members to the app's own.
 
-[Unreleased]: https://github.com/pablocom/annotated/compare/annotated-axum-v0.1.0...HEAD
+[Unreleased]: https://github.com/pablocom/annotated/compare/annotated-axum-v0.1.1...HEAD
+[0.1.1]: https://github.com/pablocom/annotated/compare/annotated-axum-v0.1.0...annotated-axum-v0.1.1
 [0.1.0]: https://github.com/pablocom/annotated/releases/tag/annotated-axum-v0.1.0
