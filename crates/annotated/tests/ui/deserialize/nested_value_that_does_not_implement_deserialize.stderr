@@ -13,7 +13,7 @@ help: the trait `annotated::Deserialize<'_>` is not implemented for `Address`
  4 | struct Address {
    | ^^^^^^^^^^^^^^
    = note: derive it with `#[derive(annotated::Deserialize)]`, or implement it by hand
-   = note: `Address` implements similarly named trait `_serde::Deserialize`, but not `annotated::Deserialize<'_>`
+   = note: `Address` implements similarly named trait `serde::Deserialize`, but not `annotated::Deserialize<'_>`
    = help: the following other types implement trait `annotated::Deserialize<'de>`:
              Arc<T>
              BTreeMap<K, V>
@@ -50,7 +50,7 @@ help: the trait `annotated::Deserialize<'_>` is not implemented for `Address`
  4 | struct Address {
    | ^^^^^^^^^^^^^^
    = note: derive it with `#[derive(annotated::Deserialize)]`, or implement it by hand
-   = note: `Address` implements similarly named trait `_serde::Deserialize`, but not `annotated::Deserialize<'_>`
+   = note: `Address` implements similarly named trait `serde::Deserialize`, but not `annotated::Deserialize<'_>`
    = help: the following other types implement trait `annotated::Deserialize<'de>`:
              Arc<T>
              BTreeMap<K, V>

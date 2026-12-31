@@ -940,7 +940,7 @@ mod linted {
     }
 
     /// No longer used.
-    #[deprecated = "use Member"]
+    #[deprecated(since = "0.2.0", note = "use Member")]
     #[derive(Debug, Validate, Deserialize)]
     pub struct OldMember {
         /// Its name.
