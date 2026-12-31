@@ -1,5 +1,6 @@
-use std::fs;
 use std::process::Command;
+use std::sync::OnceLock;
+use std::{env, fs};
 
 use tempfile::TempDir;
 
@@ -117,6 +118,33 @@ impl Repository {
         self.run_annotated_release(&[])
     }
 
+    /// Runs the test `name` of this suite as git runs a command of `rebase --exec` in a linked worktree, or a hook:
+    /// with its environment naming the repository it works on, here this one. Returns the line the test harness
+    /// prints for the test.
+    pub fn run_a_test_as_git_would(&self, name: &str) -> String {
+        let output = Command::new(env::current_exe().expect("the tests know their own path"))
+            .args(["--exact", name])
+            .env("GIT_DIR", self.directory.path().join(".git"))
+            .output()
+            .expect("the tests run");
+        let line_of_the_test = format!("test {name} ");
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .find(|line| line.starts_with(&line_of_the_test))
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// The subject of each commit, newest first, one per line.
+    pub fn commits(&self) -> String {
+        self.git(&["log", "--format=%s"])
+    }
+
+    /// Each tag, one per line.
+    pub fn tags(&self) -> String {
+        self.git(&["tag", "--list"])
+    }
+
     pub fn read(&self, path: &str) -> String {
         fs::read_to_string(self.directory.path().join(path)).expect("the file is read")
     }
@@ -132,8 +160,9 @@ impl Repository {
         self.git(&["commit", "--quiet", "--message", message]);
     }
 
-    fn git(&self, arguments: &[&str]) {
-        let output = Command::new("git")
+    fn git(&self, arguments: &[&str]) -> String {
+        let output = self
+            .command("git")
             .args([
                 "-c",
                 "user.name=A maintainer",
@@ -141,7 +170,6 @@ impl Repository {
                 "user.email=maintainer@example.com",
             ])
             .args(arguments)
-            .current_dir(self.directory.path())
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_SYSTEM", "/dev/null")
             .output()
@@ -151,12 +179,23 @@ impl Repository {
             "git {arguments:?} failed: {}",
             String::from_utf8_lossy(&output.stderr)
         );
+        String::from_utf8_lossy(&output.stdout).trim().to_owned()
+    }
+
+    /// A command that runs in this repository and acts on it, whatever repository git's environment names.
+    fn command(&self, program: &str) -> Command {
+        let mut command = Command::new(program);
+        command.current_dir(self.directory.path());
+        for variable in variables_that_name_a_repository() {
+            command.env_remove(variable);
+        }
+        command
     }
 
     fn run_annotated_release(&self, arguments: &[&str]) -> Result<String, String> {
-        let output = Command::new(env!("CARGO_BIN_EXE_annotated-release"))
+        let output = self
+            .command(env!("CARGO_BIN_EXE_annotated-release"))
             .args(arguments)
-            .current_dir(self.directory.path())
             .output()
             .expect("annotated-release runs");
         if output.status.success() {
@@ -165,6 +204,27 @@ impl Repository {
             Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
         }
     }
+}
+
+/// The variables that tell git of a repository other than the one it runs in, as git itself lists them. It sets them
+/// for the commands of `git rebase --exec` in a linked worktree, and for hooks.
+fn variables_that_name_a_repository() -> &'static [String] {
+    static VARIABLES: OnceLock<Vec<String>> = OnceLock::new();
+    VARIABLES.get_or_init(|| {
+        let listed = Command::new("git")
+            .args(["rev-parse", "--local-env-vars"])
+            .output()
+            .expect("git runs");
+        assert!(
+            listed.status.success(),
+            "git can't list the variables that name a repository: {}",
+            String::from_utf8_lossy(&listed.stderr)
+        );
+        String::from_utf8_lossy(&listed.stdout)
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    })
 }
 
 fn lock_file(version: &str) -> String {

@@ -4,6 +4,7 @@ mod changelog;
 mod crates_on_their_own;
 mod next_version;
 mod released_commits;
+mod run_by_git;
 mod support;
 mod unpublished;
 mod written_version;
